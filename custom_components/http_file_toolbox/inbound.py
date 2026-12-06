@@ -11,6 +11,7 @@ from uuid import uuid4
 from aiohttp import web
 import voluptuous as vol
 
+from homeassistant.const import CONF_METHOD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
@@ -25,8 +26,11 @@ CONF_TIMEOUT = "timeout"
 CONF_REQUEST_ID = "request_id"
 CONF_BODY = "body"
 
+HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
+
 ENDPOINT_FIELDS = {
     vol.Required(CONF_PATH): vol.Match(r"/[^\s?#]*\Z"),
+    vol.Optional(CONF_METHOD): vol.In(HTTP_METHODS),
     vol.Optional(CONF_WAIT_FOR_RESPONSE, default=True): bool,
     vol.Optional(CONF_TIMEOUT, default=10): vol.All(vol.Coerce(int), vol.Range(min=1)),
 }
@@ -37,6 +41,7 @@ class Endpoint:
     dispatch: Callable[[dict[str, Any]], None]
     wait_for_response: bool
     timeout: int
+    method: str | None
 
 
 class InboundHTTP:
@@ -82,7 +87,12 @@ class InboundHTTP:
         if path in self._routes:
             raise HomeAssistantError(f"HTTP endpoint already registered: {path}")
 
-        endpoint = Endpoint(dispatch, config[CONF_WAIT_FOR_RESPONSE], config[CONF_TIMEOUT])
+        endpoint = Endpoint(
+            dispatch,
+            config[CONF_WAIT_FOR_RESPONSE],
+            config[CONF_TIMEOUT],
+            config.get(CONF_METHOD),
+        )
         self._routes[path] = endpoint
 
         @callback
@@ -117,6 +127,9 @@ class InboundHTTP:
         if self._runner is None:
             raise web.HTTPServiceUnavailable()
 
+        if endpoint.method is not None and request.method != endpoint.method:
+            raise web.HTTPMethodNotAllowed(request.method, [endpoint.method])
+
         body = None
         if request.can_read_body:
             try:
@@ -139,7 +152,7 @@ class InboundHTTP:
         payload = {
             CONF_REQUEST_ID: request_id,
             CONF_PATH: path,
-            "method": request.method,
+            CONF_METHOD: request.method,
             "query": {key: request.query.getall(key) for key in request.query.keys()},
             "headers": dict(request.headers),
             CONF_BODY: body,

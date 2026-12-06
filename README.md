@@ -86,7 +86,7 @@ The file content is available in `file_result.data`. The service also returns `f
 
 ### Receive an HTTP request and respond
 
-In the automation editor, add the **HTTP request received** trigger and enter a path such as `/api/v1/test`. Each path can be assigned to one enabled trigger. Add **Send HTTP response** and set **Request UUID** to `{{ trigger.request_id }}`. A script can also send the response if the automation passes it the UUID.
+In the automation editor, add the **HTTP request received** trigger and enter a path such as `/api/v1/test`. Choose an HTTP method such as `POST`, or leave it empty to accept any method. A request with a different method receives HTTP 405 with the allowed method in the `Allow` header. Each path can be assigned to one enabled trigger. Add **Send HTTP response** and set **Request UUID** to `{{ trigger.request_id }}`. A script can also send the response if the automation passes it the UUID.
 
 ```yaml
 alias: HTTP test
@@ -95,6 +95,7 @@ triggers:
   - trigger: http_file_toolbox.request_received
     options:
       path: /api/v1/test
+      method: POST
       timeout: 10
       wait_for_response: true
 actions:
@@ -106,7 +107,7 @@ actions:
         received: "{{ trigger.body }}"
 ```
 
-On Home Assistant versions with the legacy trigger API, edit the automation in YAML and use `trigger: http_file_toolbox` with `path`, `timeout`, and `wait_for_response` directly under the trigger.
+On Home Assistant versions with the legacy trigger API, edit the automation in YAML and use `trigger: http_file_toolbox` with `path`, `method`, `timeout`, and `wait_for_response` directly under the trigger.
 
 For a listener configured on port 8090, call it from the Home Assistant host with:
 

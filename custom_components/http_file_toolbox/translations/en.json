@@ -38,6 +38,10 @@
         },
         "timeout": {
           "name": "Response timeout"
+        },
+        "method": {
+          "name": "HTTP method",
+          "description": "Leave empty to accept any HTTP method."
         }
       }
     }

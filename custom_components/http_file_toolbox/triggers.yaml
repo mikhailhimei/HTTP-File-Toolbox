@@ -5,6 +5,17 @@ request_received:
       example: /api/v1/test
       selector:
         text:
+    method:
+      selector:
+        select:
+          options:
+            - GET
+            - POST
+            - PUT
+            - PATCH
+            - DELETE
+            - HEAD
+            - OPTIONS
     wait_for_response:
       default: true
       selector:
