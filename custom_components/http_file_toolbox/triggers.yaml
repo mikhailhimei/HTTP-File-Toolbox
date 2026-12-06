@@ -1,5 +1,9 @@
 request_received:
   fields:
+    wait_for_response:
+      default: true
+      selector:
+        boolean:
     path:
       required: true
       example: /api/v1/test
@@ -16,10 +20,6 @@ request_received:
             - DELETE
             - HEAD
             - OPTIONS
-    wait_for_response:
-      default: true
-      selector:
-        boolean:
     timeout:
       default: 10
       selector:
