@@ -92,3 +92,21 @@ read_file:
           options:
             - txt
             - json
+
+respond:
+  name: Send HTTP response
+  description: Reply to an incoming HTTP request that is waiting for a response.
+  fields:
+    request_id:
+      name: Request UUID
+      description: Use the request ID from the HTTP trigger.
+      required: true
+      example: "{{ trigger.request_id }}"
+      selector:
+        text:
+    body:
+      name: Response body
+      description: A string is sent as plain text. Other values are sent as JSON.
+      required: true
+      selector:
+        object: {}

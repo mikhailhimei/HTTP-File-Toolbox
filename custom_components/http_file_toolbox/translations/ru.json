@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HTTP-сервер",
+        "description": "Оставьте порт пустым, чтобы отключить приём HTTP-запросов.",
+        "data": {
+          "port": "Порт",
+          "listen_host": "Адрес прослушивания"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Интеграция HTTP File Toolbox уже настроена."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HTTP-сервер",
+        "description": "Оставьте порт пустым, чтобы отключить приём HTTP-запросов.",
+        "data": {
+          "port": "Порт",
+          "listen_host": "Адрес прослушивания"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "request_received": {
+      "name": "Получен HTTP-запрос",
+      "fields": {
+        "path": {
+          "name": "Путь"
+        },
+        "wait_for_response": {
+          "name": "Ждать ответа"
+        },
+        "timeout": {
+          "name": "Тайм-аут ответа"
+        }
+      }
+    }
+  },
+  "services": {
+    "respond": {
+      "name": "Отправить HTTP-ответ",
+      "description": "Ответить на входящий HTTP-запрос.",
+      "fields": {
+        "request_id": {
+          "name": "UUID запроса",
+          "description": "UUID из HTTP-триггера."
+        },
+        "body": {
+          "name": "Тело ответа",
+          "description": "Строка отправляется как текст, остальные значения — как JSON."
+        }
+      }
+    }
+  }
+}

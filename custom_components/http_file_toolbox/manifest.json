@@ -1,0 +1,13 @@
+{
+  "domain": "http_file_toolbox",
+  "name": "HTTP File Toolbox",
+  "documentation": "https://github.com/mikhailhimei/HTTP-File-Toolbox",
+  "issue_tracker": "https://github.com/mikhailhimei/HTTP-File-Toolbox/issues",
+  "dependencies": [],
+  "codeowners": ["@mikhailhimei"],
+  "requirements": [],
+  "iot_class": "calculated",
+  "integration_type": "service",
+  "version": "1.1.0",
+  "config_flow": true
+}

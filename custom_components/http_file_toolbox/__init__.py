@@ -11,18 +11,33 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import aiohttp
 import voluptuous as vol
 
-from homeassistant.const import CONF_HEADERS, CONF_METHOD, CONF_TIMEOUT, CONF_URL
-from homeassistant.core import HomeAssistant, SupportsResponse, ServiceCall
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import (
+    CONF_HEADERS,
+    CONF_METHOD,
+    CONF_TIMEOUT,
+    CONF_URL,
+    EVENT_HOMEASSISTANT_STOP,
+)
+from homeassistant.core import Event, HomeAssistant, ServiceCall, SupportsResponse, callback
+from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
-CONF_BODY = "body"
+from .inbound import (
+    CONF_BODY,
+    CONF_LISTEN_HOST,
+    CONF_PORT,
+    CONF_REQUEST_ID,
+    DEFAULT_LISTEN_HOST,
+    async_get_inbound,
+)
 CONF_QUERY_PARAMETERS = "query_parameters"
 
 DOMAIN = "http_file_toolbox"
 SERVICE_REQUEST = "request"
 SERVICE_WRITE_FILE = "write_file"
 SERVICE_READ_FILE = "read_file"
+SERVICE_RESPOND = "respond"
 
 FILE_FORMAT_TXT = "txt"
 FILE_FORMAT_JSON = "json"
@@ -271,13 +286,54 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
             supports_response=SupportsResponse.ONLY,
         )
 
+    if not hass.services.has_service(DOMAIN, SERVICE_RESPOND):
+        @callback
+        def async_handle_respond(call: ServiceCall) -> None:
+            async_get_inbound(hass).async_respond(
+                call.data[CONF_REQUEST_ID], call.data[CONF_BODY]
+            )
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_RESPOND,
+            async_handle_respond,
+            schema=vol.Schema(
+                {vol.Required(CONF_REQUEST_ID): cv.string, vol.Required(CONF_BODY): object}
+            ),
+        )
+
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: Any) -> bool:
-    await async_setup(hass, {})
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    settings = entry.options or entry.data
+    port = settings.get(CONF_PORT)
+    if port is not None:
+        inbound = async_get_inbound(hass)
+        host = settings.get(CONF_LISTEN_HOST, DEFAULT_LISTEN_HOST)
+        try:
+            await inbound.async_start(host, port)
+            entry.runtime_data = inbound
+        except OSError as err:
+            raise ConfigEntryError(f"Unable to listen on {host}:{port}: {err}") from err
+
+        async def async_stop_server(event: Event) -> None:
+            await inbound.async_stop()
+
+        entry.async_on_unload(
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, async_stop_server)
+        )
+
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: Any) -> bool:
+async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    if (inbound := getattr(entry, "runtime_data", None)) is not None:
+        await inbound.async_stop()
+        entry.runtime_data = None
     return True

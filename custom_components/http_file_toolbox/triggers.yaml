@@ -1,0 +1,18 @@
+request_received:
+  fields:
+    path:
+      required: true
+      example: /api/v1/test
+      selector:
+        text:
+    wait_for_response:
+      default: true
+      selector:
+        boolean:
+    timeout:
+      default: 10
+      selector:
+        number:
+          min: 1
+          mode: box
+          unit_of_measurement: s

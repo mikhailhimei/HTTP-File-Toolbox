@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "HTTP listener",
+        "description": "Leave the port empty to disable incoming HTTP requests.",
+        "data": {
+          "port": "Port",
+          "listen_host": "Listen address"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "HTTP File Toolbox is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HTTP listener",
+        "description": "Leave the port empty to disable incoming HTTP requests.",
+        "data": {
+          "port": "Port",
+          "listen_host": "Listen address"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "request_received": {
+      "name": "HTTP request received",
+      "fields": {
+        "path": {
+          "name": "Path"
+        },
+        "wait_for_response": {
+          "name": "Wait for a response"
+        },
+        "timeout": {
+          "name": "Response timeout"
+        }
+      }
+    }
+  }
+}

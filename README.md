@@ -11,10 +11,13 @@ A custom Home Assistant integration that allows automations and scripts to send 
 * Automatic JSON parsing when the response content type is `application/json`
 * Creates or overwrites files from automation data
 * Reads files into a response variable as either plain text or parsed JSON
+* Runs automations when an optional HTTP listener receives a request, and can return a response from an automation or script
 
 ## Installation
 
-Copy the `custom_components/HTTP_File_Toolbox` folder into your Home Assistant `custom_components` directory and restart Home Assistant.
+Copy `custom_components/http_file_toolbox` into your Home Assistant `custom_components` directory and restart Home Assistant. If you installed an earlier version using the uppercase folder name, replace that folder with the lowercase one. The integration domain and existing action names are unchanged.
+
+Add **HTTP File Toolbox** in **Settings → Devices & services**. Set a port when adding the integration or under **Configure** afterward. Leave it blank to disable the HTTP listener. It listens on `127.0.0.1` by default. To accept requests from other devices, enter the Home Assistant host's LAN address or `0.0.0.0` to listen on all IPv4 interfaces. The listener uses plain HTTP and does not require Home Assistant credentials. Only expose the port to clients you trust.
 
 ## Examples
 
@@ -80,6 +83,40 @@ action:
 ```
 
 The file content is available in `file_result.data`. The service also returns `file_result.path` and `file_result.format`.
+
+### Receive an HTTP request and respond
+
+In the automation editor, add the **HTTP request received** trigger and enter a path such as `/api/v1/test`. Each path can be assigned to one enabled trigger. Add **Send HTTP response** and set **Request UUID** to `{{ trigger.request_id }}`. A script can also send the response if the automation passes it the UUID.
+
+```yaml
+alias: HTTP test
+mode: parallel
+triggers:
+  - trigger: http_file_toolbox.request_received
+    options:
+      path: /api/v1/test
+      timeout: 10
+      wait_for_response: true
+actions:
+  - action: http_file_toolbox.respond
+    data:
+      request_id: "{{ trigger.request_id }}"
+      body:
+        ok: true
+        received: "{{ trigger.body }}"
+```
+
+On Home Assistant versions with the legacy trigger API, edit the automation in YAML and use `trigger: http_file_toolbox` with `path`, `timeout`, and `wait_for_response` directly under the trigger.
+
+For a listener configured on port 8090, call it from the Home Assistant host with:
+
+```sh
+curl http://127.0.0.1:8090/api/v1/test -H 'Content-Type: application/json' -d '{"hello":"world"}'
+```
+
+The trigger exposes `request_id`, `path`, `method`, `headers`, `query` (a list of values per query parameter), and `body` (parsed JSON or text). The response action sends text for a string and JSON for other values.
+
+With **Wait for a response** enabled, the listener returns HTTP 504 if the response action does not finish within the configured number of seconds. With it disabled, the listener immediately returns HTTP 202 and runs the automation in the background. An unregistered path returns HTTP 404.
 
 ## Use Cases
 
