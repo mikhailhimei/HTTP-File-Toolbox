@@ -42,6 +42,10 @@
         "method": {
           "name": "HTTP method",
           "description": "Leave empty to accept any HTTP method."
+        },
+        "token": {
+          "name": "Bearer token",
+          "description": "Optional. Clients send it in the Authorization header."
         }
       }
     }

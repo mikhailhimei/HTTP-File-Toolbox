@@ -17,7 +17,7 @@ A custom Home Assistant integration that allows automations and scripts to send 
 
 Copy `custom_components/http_file_toolbox` into your Home Assistant `custom_components` directory and restart Home Assistant. If you installed an earlier version using the uppercase folder name, replace that folder with the lowercase one. The integration domain and existing action names are unchanged.
 
-Add **HTTP File Toolbox** in **Settings → Devices & services**. Set a port when adding the integration or under **Configure** afterward. Leave it blank to disable the HTTP listener. It listens on `127.0.0.1` by default. To accept requests from other devices, enter the Home Assistant host's LAN address or `0.0.0.0` to listen on all IPv4 interfaces. The listener uses plain HTTP and does not require Home Assistant credentials. Only expose the port to clients you trust.
+Add **HTTP File Toolbox** in **Settings → Devices & services**. Set a port when adding the integration or under **Configure** afterward. Leave it blank to disable the HTTP listener. It listens on `127.0.0.1` by default. To accept requests from other devices, enter the Home Assistant host's LAN address or `0.0.0.0` to listen on all IPv4 interfaces. The listener uses plain HTTP and does not require Home Assistant credentials. HTTP sends tokens in cleartext. For access over an untrusted network, put the listener behind an HTTPS reverse proxy.
 
 ## Examples
 
@@ -107,7 +107,7 @@ actions:
         received: "{{ trigger.body }}"
 ```
 
-On Home Assistant versions with the legacy trigger API, edit the automation in YAML and use `trigger: http_file_toolbox` with `path`, `method`, `timeout`, and `wait_for_response` directly under the trigger.
+On Home Assistant versions with the legacy trigger API, edit the automation in YAML and use `trigger: http_file_toolbox` with `path`, `method`, `timeout`, `wait_for_response`, and optional `token` directly under the trigger.
 
 For a listener configured on port 8090, call it from the Home Assistant host with:
 
@@ -118,6 +118,16 @@ curl http://127.0.0.1:8090/api/v1/test -H 'Content-Type: application/json' -d '{
 The trigger exposes `request_id`, `path`, `method`, `headers`, `query` (a list of values per query parameter), and `body` (parsed JSON or text). The response action sends text for a string and JSON for other values.
 
 With **Wait for a response** enabled, the listener returns HTTP 504 if the response action does not finish within the configured number of seconds. With it disabled, the listener immediately returns HTTP 202 and runs the automation in the background. An unregistered path returns HTTP 404.
+
+### Protect an endpoint with a token
+
+Set **Bearer token** in the HTTP trigger, or set `token: !secret http_toolbox_token` in its YAML options. Use a separate token for this endpoint. A blank field allows requests without authentication.
+
+```sh
+curl http://127.0.0.1:8090/api/v1/test -H "Authorization: Bearer ${HTTP_TOOLBOX_TOKEN}" -H 'Content-Type: application/json' -d '{"hello":"world"}'
+```
+
+A missing or incorrect token returns HTTP 401. The authorization header for a protected endpoint is omitted from the trigger payload.
 
 ## Use Cases
 

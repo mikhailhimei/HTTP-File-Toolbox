@@ -27,3 +27,7 @@ request_received:
           min: 1
           mode: box
           unit_of_measurement: s
+    token:
+      selector:
+        text:
+          type: password

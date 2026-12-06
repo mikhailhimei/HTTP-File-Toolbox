@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from secrets import compare_digest
 from typing import Any
 from uuid import uuid4
 
-from aiohttp import web
+from aiohttp import hdrs, web
 import voluptuous as vol
 
 from homeassistant.const import CONF_METHOD
@@ -25,12 +26,14 @@ CONF_WAIT_FOR_RESPONSE = "wait_for_response"
 CONF_TIMEOUT = "timeout"
 CONF_REQUEST_ID = "request_id"
 CONF_BODY = "body"
+CONF_TOKEN = "token"
 
 HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
 
 ENDPOINT_FIELDS = {
     vol.Required(CONF_PATH): vol.Match(r"/[^\s?#]*\Z"),
     vol.Optional(CONF_METHOD): vol.In(HTTP_METHODS),
+    vol.Optional(CONF_TOKEN): vol.Match(r"(?:[A-Za-z0-9._~+/-]+=*)?\Z"),
     vol.Optional(CONF_WAIT_FOR_RESPONSE, default=True): bool,
     vol.Optional(CONF_TIMEOUT, default=10): vol.All(vol.Coerce(int), vol.Range(min=1)),
 }
@@ -42,6 +45,7 @@ class Endpoint:
     wait_for_response: bool
     timeout: int
     method: str | None
+    token: str | None
 
 
 class InboundHTTP:
@@ -92,6 +96,7 @@ class InboundHTTP:
             config[CONF_WAIT_FOR_RESPONSE],
             config[CONF_TIMEOUT],
             config.get(CONF_METHOD),
+            config.get(CONF_TOKEN),
         )
         self._routes[path] = endpoint
 
@@ -127,6 +132,18 @@ class InboundHTTP:
         if self._runner is None:
             raise web.HTTPServiceUnavailable()
 
+        if endpoint.token:
+            authorization = request.headers.getall(hdrs.AUTHORIZATION, [])
+            header = authorization[0] if authorization else ""
+            scheme, _, token = header.partition(" ")
+            if (
+                len(authorization) != 1
+                or scheme.lower() != "bearer"
+                or not token.isascii()
+                or not compare_digest(token.lstrip(" ").encode(), endpoint.token.encode())
+            ):
+                raise web.HTTPUnauthorized(headers={hdrs.WWW_AUTHENTICATE: "Bearer"})
+
         if endpoint.method is not None and request.method != endpoint.method:
             raise web.HTTPMethodNotAllowed(request.method, [endpoint.method])
 
@@ -154,7 +171,11 @@ class InboundHTTP:
             CONF_PATH: path,
             CONF_METHOD: request.method,
             "query": {key: request.query.getall(key) for key in request.query.keys()},
-            "headers": dict(request.headers),
+            "headers": {
+                key: value
+                for key, value in request.headers.items()
+                if not endpoint.token or key.lower() != hdrs.AUTHORIZATION.lower()
+            },
             CONF_BODY: body,
         }
         if not endpoint.wait_for_response:
