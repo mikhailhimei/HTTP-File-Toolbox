@@ -119,6 +119,12 @@ The trigger exposes `request_id`, `path`, `method`, `headers`, `query` (a list o
 
 With **Wait for a response** enabled, the listener returns HTTP 504 if the response action does not finish within the configured number of seconds. With it disabled, the listener immediately returns HTTP 202 and runs the automation in the background. An unregistered path returns HTTP 404.
 
+### Capture path parameters
+
+Set the trigger path to `/api/logs/trace/{{trace_id}}`. A request to `/api/logs/trace/123` sets `trigger.path_params.trace_id` to the string `"123"`. `trigger.path` contains the actual request path.
+
+A parameter must occupy a whole path segment and match one non-empty segment. Names can include letters, digits, and underscores, and must start with a letter or underscore. Multiple segments can have distinct parameters. Exact paths take priority. For overlapping templates, the first differing literal segment takes priority over a parameter. Templates that differ only in parameter names cannot both be registered.
+
 ### Protect an endpoint with a token
 
 Set **Bearer token** in the HTTP trigger, or set `token: !secret http_toolbox_token` in its YAML options. Use a separate token for this endpoint. A blank field allows requests without authentication.

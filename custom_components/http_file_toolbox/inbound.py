@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+import re
 from secrets import compare_digest
 from typing import Any
 from uuid import uuid4
@@ -30,8 +31,33 @@ CONF_TOKEN = "token"
 
 HTTP_METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS")
 
+PATH_PARAMETER = re.compile(r"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}")
+Route = tuple[str | None, ...]
+
+
+def _parse_route(path: str) -> tuple[Route, dict[int, str]]:
+    parts = path.split("/")
+    segments: list[str | None] = list(parts)
+    parameters: dict[int, str] = {}
+    for index, segment in enumerate(parts):
+        if match := PATH_PARAMETER.fullmatch(segment):
+            name = match[1]
+            if name in parameters.values():
+                raise vol.Invalid("Path parameter names must be unique")
+            segments[index] = None
+            parameters[index] = name
+        elif "{{" in segment or "}}" in segment:
+            raise vol.Invalid("Use {{name}} as a complete path segment")
+    return tuple(segments), parameters
+
+
+def _validate_path(path: str) -> str:
+    _parse_route(path)
+    return path
+
+
 ENDPOINT_FIELDS = {
-    vol.Required(CONF_PATH): vol.Match(r"/[^\s?#]*\Z"),
+    vol.Required(CONF_PATH): vol.All(vol.Match(r"/[^\s?#]*\Z"), _validate_path),
     vol.Optional(CONF_METHOD): vol.In(HTTP_METHODS),
     vol.Optional(CONF_TOKEN): vol.Match(r"(?:[A-Za-z0-9._~+/-]+=*)?\Z"),
     vol.Optional(CONF_WAIT_FOR_RESPONSE, default=True): bool,
@@ -46,11 +72,12 @@ class Endpoint:
     timeout: int
     method: str | None
     token: str | None
+    parameters: dict[int, str]
 
 
 class InboundHTTP:
     def __init__(self) -> None:
-        self._routes: dict[str, Endpoint] = {}
+        self._routes: dict[Route, Endpoint] = {}
         self._pending: dict[str, asyncio.Future[web.Response]] = {}
         self._runner: web.AppRunner | None = None
         self._lifecycle_lock = asyncio.Lock()
@@ -88,7 +115,8 @@ class InboundHTTP:
         self, config: dict[str, Any], dispatch: Callable[[dict[str, Any]], None]
     ) -> Callable[[], None]:
         path = config[CONF_PATH]
-        if path in self._routes:
+        route, parameters = _parse_route(path)
+        if route in self._routes:
             raise HomeAssistantError(f"HTTP endpoint already registered: {path}")
 
         endpoint = Endpoint(
@@ -97,13 +125,14 @@ class InboundHTTP:
             config[CONF_TIMEOUT],
             config.get(CONF_METHOD),
             config.get(CONF_TOKEN),
+            parameters,
         )
-        self._routes[path] = endpoint
+        self._routes[route] = endpoint
 
         @callback
         def unregister() -> None:
-            if self._routes.get(path) is endpoint:
-                del self._routes[path]
+            if self._routes.get(route) is endpoint:
+                del self._routes[route]
 
         return unregister
 
@@ -124,9 +153,31 @@ class InboundHTTP:
 
         future.set_result(response)
 
+    def _match_route(self, segments: tuple[str, ...]) -> Route:
+        if segments in self._routes:
+            return segments
+
+        matches = (
+            route
+            for route, endpoint in self._routes.items()
+            if endpoint.parameters
+            and len(route) == len(segments)
+            and all(
+                bool(actual) if expected is None else expected == actual
+                for expected, actual in zip(route, segments, strict=True)
+            )
+        )
+        return max(
+            matches,
+            key=lambda route: tuple(segment is not None for segment in route),
+            default=segments,
+        )
+
     async def _handle(self, request: web.Request) -> web.Response:
         path = request.path
-        endpoint = self._routes.get(path)
+        segments = tuple(path.split("/"))
+        route = self._match_route(segments)
+        endpoint = self._routes.get(route)
         if endpoint is None:
             raise web.HTTPNotFound()
         if self._runner is None:
@@ -162,13 +213,16 @@ class InboundHTTP:
 
         if self._runner is None:
             raise web.HTTPServiceUnavailable()
-        if self._routes.get(path) is not endpoint:
+        if self._routes.get(self._match_route(segments)) is not endpoint:
             raise web.HTTPNotFound()
 
         request_id = str(uuid4())
         payload = {
             CONF_REQUEST_ID: request_id,
             CONF_PATH: path,
+            "path_params": {
+                name: segments[index] for index, name in endpoint.parameters.items()
+            },
             CONF_METHOD: request.method,
             "query": {key: request.query.getall(key) for key in request.query.keys()},
             "headers": {

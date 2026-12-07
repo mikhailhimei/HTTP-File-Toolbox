@@ -31,7 +31,8 @@
       "name": "HTTP request received",
       "fields": {
         "path": {
-          "name": "Path"
+          "name": "Path",
+          "description": "Use {{name}} to capture one path segment."
         },
         "wait_for_response": {
           "name": "Wait for a response"

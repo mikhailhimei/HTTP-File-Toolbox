@@ -31,7 +31,8 @@
       "name": "Получен HTTP-запрос",
       "fields": {
         "path": {
-          "name": "Путь"
+          "name": "Путь",
+          "description": "Укажите {{name}} на месте сегмента пути, чтобы получить его значение. Например, /api/logs/trace/{{trace_id}}."
         },
         "wait_for_response": {
           "name": "Ждать ответа"
