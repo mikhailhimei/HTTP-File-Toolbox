@@ -6,7 +6,12 @@
         "description": "Оставьте порт пустым, чтобы отключить приём HTTP-запросов.",
         "data": {
           "port": "Порт",
-          "listen_host": "Адрес прослушивания"
+          "listen_host": "Адрес прослушивания",
+          "lets_encrypt": "Использовать сертификаты Let’s Encrypt",
+          "certificate_dir": "Каталог сертификатов"
+        },
+        "data_description": {
+          "certificate_dir": "Каталог с файлами fullchain.pem и privkey.pem, доступный Home Assistant. По умолчанию /ssl."
         }
       }
     },
@@ -21,7 +26,12 @@
         "description": "Оставьте порт пустым, чтобы отключить приём HTTP-запросов.",
         "data": {
           "port": "Порт",
-          "listen_host": "Адрес прослушивания"
+          "listen_host": "Адрес прослушивания",
+          "lets_encrypt": "Использовать сертификаты Let’s Encrypt",
+          "certificate_dir": "Каталог сертификатов"
+        },
+        "data_description": {
+          "certificate_dir": "Каталог с файлами fullchain.pem и privkey.pem, доступный Home Assistant. По умолчанию /ssl."
         }
       }
     }

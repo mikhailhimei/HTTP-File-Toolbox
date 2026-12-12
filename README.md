@@ -17,7 +17,13 @@ A custom Home Assistant integration that allows automations and scripts to send 
 
 Copy `custom_components/http_file_toolbox` into your Home Assistant `custom_components` directory and restart Home Assistant. If you installed an earlier version using the uppercase folder name, replace that folder with the lowercase one. The integration domain and existing action names are unchanged.
 
-Add **HTTP File Toolbox** in **Settings → Devices & services**. Set a port when adding the integration or under **Configure** afterward. Leave it blank to disable the HTTP listener. It listens on `127.0.0.1` by default. To accept requests from other devices, enter the Home Assistant host's LAN address or `0.0.0.0` to listen on all IPv4 interfaces. The listener uses plain HTTP and does not require Home Assistant credentials. HTTP sends tokens in cleartext. For access over an untrusted network, put the listener behind an HTTPS reverse proxy.
+Add **HTTP File Toolbox** in **Settings → Devices & services**. Set a port when adding the integration or under **Configure** afterward. Leave it blank to disable the HTTP listener. It listens on `127.0.0.1` by default. To accept requests from other devices, enter the Home Assistant host's LAN address or `0.0.0.0` to listen on all IPv4 interfaces. The listener uses plain HTTP by default. Enable HTTPS before sending tokens over an untrusted network.
+
+### HTTPS with Let's Encrypt
+
+Enable **Use Let's Encrypt certificates** in the integration settings and set the port. The default certificate directory is `/ssl`, which is used by the Home Assistant Let's Encrypt and Duck DNS add-ons with their default file names. For Certbot, set the directory to the mounted path for your certificate, such as `/etc/letsencrypt/live/example.com`. Home Assistant must be able to read both `fullchain.pem` and `privkey.pem`, including any symlink targets.
+
+The integration loads existing certificates. Your add-on or Certbot handles issuance and renewal. On renewal, the integration checks the files within about a minute and uses the new certificate for new TLS connections without restarting the server. If the updated pair cannot be loaded, the listener keeps serving the last valid certificate. If the initial pair cannot be loaded, Home Assistant retries starting HTTPS. Connect using the domain covered by the certificate, for example `https://example.com:8090/api/v1/test`.
 
 ## Examples
 

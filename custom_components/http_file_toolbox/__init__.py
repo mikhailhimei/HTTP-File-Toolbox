@@ -20,7 +20,7 @@ from homeassistant.const import (
     EVENT_HOMEASSISTANT_STOP,
 )
 from homeassistant.core import Event, HomeAssistant, ServiceCall, SupportsResponse, callback
-from homeassistant.exceptions import ConfigEntryError, HomeAssistantError
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from .inbound import (
@@ -31,6 +31,8 @@ from .inbound import (
     DEFAULT_LISTEN_HOST,
     async_get_inbound,
 )
+from .tls import CONF_CERTIFICATE_DIR, CONF_LETS_ENCRYPT, DEFAULT_CERTIFICATE_DIR
+
 CONF_QUERY_PARAMETERS = "query_parameters"
 
 DOMAIN = "http_file_toolbox"
@@ -311,10 +313,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if port is not None:
         inbound = async_get_inbound(hass)
         host = settings.get(CONF_LISTEN_HOST, DEFAULT_LISTEN_HOST)
+        certificate_dir = None
+        if settings.get(CONF_LETS_ENCRYPT):
+            certificate_dir = settings.get(CONF_CERTIFICATE_DIR) or DEFAULT_CERTIFICATE_DIR
         try:
-            await inbound.async_start(host, port)
+            await inbound.async_start(host, port, certificate_dir)
             entry.runtime_data = inbound
         except OSError as err:
+            if certificate_dir is not None:
+                raise ConfigEntryNotReady(
+                    f"Unable to start HTTPS on {host}:{port}: {err}"
+                ) from err
             raise ConfigEntryError(f"Unable to listen on {host}:{port}: {err}") from err
 
         async def async_stop_server(event: Event) -> None:
@@ -324,12 +333,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, async_stop_server)
         )
 
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

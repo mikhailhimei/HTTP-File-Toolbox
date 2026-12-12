@@ -17,6 +17,8 @@ from homeassistant.const import CONF_METHOD
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 
+from .tls import LetsEncryptTLS
+
 CONF_PORT = "port"
 CONF_LISTEN_HOST = "listen_host"
 DEFAULT_LISTEN_HOST = "127.0.0.1"
@@ -80,26 +82,39 @@ class InboundHTTP:
         self._routes: dict[Route, Endpoint] = {}
         self._pending: dict[str, asyncio.Future[web.Response]] = {}
         self._runner: web.AppRunner | None = None
+        self._certificate_task: asyncio.Task[None] | None = None
         self._lifecycle_lock = asyncio.Lock()
 
-    async def async_start(self, host: str, port: int) -> None:
+    async def async_start(
+        self, host: str, port: int, certificate_dir: str | None = None
+    ) -> None:
         async with self._lifecycle_lock:
             if self._runner is not None:
                 raise OSError("An HTTP listener is already running")
+
+            tls = LetsEncryptTLS(certificate_dir) if certificate_dir else None
+            ssl_context = await tls.async_start() if tls else None
 
             app = web.Application()
             app.router.add_route("*", "/{path:.*}", self._handle)
             runner = web.AppRunner(app, handle_signals=False, handler_cancellation=True)
             await runner.setup()
             try:
-                await web.TCPSite(runner, host, port).start()
+                await web.TCPSite(runner, host, port, ssl_context=ssl_context).start()
             except (Exception, asyncio.CancelledError):
                 await runner.cleanup()
                 raise
             self._runner = runner
+            if tls is not None:
+                self._certificate_task = asyncio.create_task(tls.async_watch())
 
     async def async_stop(self) -> None:
         async with self._lifecycle_lock:
+            if (task := self._certificate_task) is not None:
+                self._certificate_task = None
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
             runner = self._runner
             self._runner = None
             for future in self._pending.values():

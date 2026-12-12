@@ -6,7 +6,12 @@
         "description": "Leave the port empty to disable incoming HTTP requests.",
         "data": {
           "port": "Port",
-          "listen_host": "Listen address"
+          "listen_host": "Listen address",
+          "lets_encrypt": "Use Let's Encrypt certificates",
+          "certificate_dir": "Certificate directory"
+        },
+        "data_description": {
+          "certificate_dir": "The directory visible to Home Assistant containing fullchain.pem and privkey.pem. Defaults to /ssl."
         }
       }
     },
@@ -21,7 +26,12 @@
         "description": "Leave the port empty to disable incoming HTTP requests.",
         "data": {
           "port": "Port",
-          "listen_host": "Listen address"
+          "listen_host": "Listen address",
+          "lets_encrypt": "Use Let's Encrypt certificates",
+          "certificate_dir": "Certificate directory"
+        },
+        "data_description": {
+          "certificate_dir": "The directory visible to Home Assistant containing fullchain.pem and privkey.pem. Defaults to /ssl."
         }
       }
     }

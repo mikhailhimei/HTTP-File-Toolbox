@@ -8,6 +8,7 @@ from homeassistant.helpers import selector
 
 from . import DOMAIN
 from .inbound import CONF_LISTEN_HOST, CONF_PORT, DEFAULT_LISTEN_HOST
+from .tls import CONF_CERTIFICATE_DIR, CONF_LETS_ENCRYPT, DEFAULT_CERTIFICATE_DIR
 
 
 def _server_schema(settings):
@@ -25,6 +26,13 @@ def _server_schema(settings):
                 CONF_LISTEN_HOST,
                 default=settings.get(CONF_LISTEN_HOST, DEFAULT_LISTEN_HOST),
             ): selector.TextSelector(),
+            vol.Optional(
+                CONF_LETS_ENCRYPT, default=settings.get(CONF_LETS_ENCRYPT, False)
+            ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_CERTIFICATE_DIR,
+                default=settings.get(CONF_CERTIFICATE_DIR, DEFAULT_CERTIFICATE_DIR),
+            ): selector.TextSelector(),
         }
     )
 
@@ -34,6 +42,9 @@ def _server_settings(user_input):
     if CONF_PORT in settings:
         settings[CONF_PORT] = int(settings[CONF_PORT])
     settings[CONF_LISTEN_HOST] = settings[CONF_LISTEN_HOST].strip() or DEFAULT_LISTEN_HOST
+    settings[CONF_CERTIFICATE_DIR] = (
+        settings.get(CONF_CERTIFICATE_DIR, "").strip() or DEFAULT_CERTIFICATE_DIR
+    )
     return settings
 
 
@@ -60,7 +71,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 class ServerOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(title="", data=_server_settings(user_input))
+            entries = self.hass.config_entries
+            if entries.async_update_entry(
+                self.config_entry, options=_server_settings(user_input)
+            ):
+                entries.async_schedule_reload(self.config_entry.entry_id)
+            return self.async_create_entry(title="", data=None)
 
         settings = self.config_entry.options or self.config_entry.data
         return self.async_show_form(step_id="init", data_schema=_server_schema(settings))
